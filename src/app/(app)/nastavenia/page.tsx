@@ -3,12 +3,15 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useApp } from "@/components/AppProvider";
+import { notifSummary, usePrefs, useSheets } from "@/components/sheets";
 import { Icon } from "@/components/Icon";
 import { ActionForm, HBtn, HeaderBar } from "@/components/ui";
 import { download, logToCsv } from "@/lib/state";
 
 export default function Settings() {
   const { state, t, lang, a, log } = useApp();
+  const ui = useSheets();
+  const [prefs] = usePrefs();
   const router = useRouter();
   const [count, setCount] = useState(0);
   useEffect(() => setCount(a.exportLog().length), [a]);
@@ -35,9 +38,9 @@ export default function Settings() {
         </div>
       </section>
 
-      <button type="button" className="setting-row" data-soon="nastavenia:notifikacie">
+      <button type="button" className="setting-row" data-track="nastavenia:notifikacie" onClick={ui.notifSettings}>
         <span className="setting-row__ico"><Icon name="bell" size={20} /></span>
-        <span className="setting-row__body"><span className="t-bm">{t("settings.notifications")}</span><span className="t-cap muted">{t("settings.notifications_sub")}</span></span>
+        <span className="setting-row__body"><span className="t-bm">{t("settings.notifications")}</span><span className="t-cap muted">{notifSummary(prefs, t)}</span></span>
         <Icon name="arrowR" size={20} />
       </button>
 

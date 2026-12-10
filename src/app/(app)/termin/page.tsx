@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useApp } from "@/components/AppProvider";
+import { useSheets } from "@/components/sheets";
 import { Icon } from "@/components/Icon";
 import { ActionForm, HBtn, HeaderBar, IcsButton, L } from "@/components/ui";
 import { CONFIRM_DEADLINE, isTermKey, term as getTerm } from "@/lib/data";
@@ -13,6 +14,7 @@ export default function Detail() {
   const router = useRouter();
   const ctx = useApp();
   const { state: tester, t, f, a } = ctx;
+  const ui = useSheets();
   const tm = qt && isTermKey(qt) ? getTerm(qt) : ctx.term;
   const isOwn = tm.key === tester.term_key;
   const confirmed = isOwn && !!tester.confirmed_at;
@@ -22,7 +24,12 @@ export default function Detail() {
 
   return (
     <main className="content content--gap14">
-      <HeaderBar left={<HBtn icon="x" label={t("a11y.close")} href={back} />} title={t("detail.title")} right={<HBtn icon="dots" label={t("a11y.more")} />} />
+      <HeaderBar left={<HBtn icon="x" label={t("a11y.close")} href={back} />} title={t("detail.title")} right={<HBtn icon="dots" label={t("a11y.more")} track="detail:menu" onClick={() => ui.more([
+          { icon: "calendar", label: t("more.ics"), track: "detail:menu_ics", onClick: ui.ics },
+          { icon: "nav", label: t("more.nav"), track: "detail:menu_nav", onClick: () => ui.go("/navigacia?ciel=male") },
+          { icon: "share", label: t("more.share"), track: "detail:menu_share", onClick: ui.share },
+          { icon: "help", label: t("more.help"), track: "detail:menu_help", onClick: () => ui.help("terms") },
+        ], "detail")} />} />
 
       <div className="chips">
         <span className="chip chip--on">{t("detail.clinical")}</span>

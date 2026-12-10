@@ -2,6 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { useApp } from "@/components/AppProvider";
+import { useSheets } from "@/components/sheets";
 import { Icon } from "@/components/Icon";
 import { HBtn, HeaderBar, L } from "@/components/ui";
 import { CLINICAL_DONE, isPracticeKey, LOGBOOK, PRACTICES, type PracticeKey } from "@/lib/data";
@@ -17,6 +18,7 @@ export default function Logbook() {
   const weeks = LOGBOOK[prax] ?? [];
   const wi = qw !== null ? Math.max(0, Math.min(weeks.length - 1, Number(qw) || 0)) : Math.max(0, weeks.length - 1);
   const { t, f, lang } = useApp();
+  const ui = useSheets();
   const back = "/profil";
   const p = PRACTICES[prax];
   const week = weeks[wi];
@@ -29,7 +31,7 @@ export default function Logbook() {
 
   return (
     <main className="content">
-      <HeaderBar left={<HBtn icon="arrowL" label={t("back")} href={back} />} title={t("logbook.title")} right={<HBtn icon="download" label={t("logbook.download")} />} />
+      <HeaderBar left={<HBtn icon="arrowL" label={t("back")} href={back} />} title={t("logbook.title")} right={<HBtn icon="download" label={t("logbook.download")} onClick={() => ui.logbookPdf(prax)} track="zaznamnik:stiahnut_pdf" />} />
 
       <label className="picker">
         <span className="picker__ico"><Icon name={p.icon} size={16} /></span>

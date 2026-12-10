@@ -3,6 +3,8 @@
 import { useApp } from "@/components/AppProvider";
 import { Icon } from "@/components/Icon";
 import { HBtn, L } from "@/components/ui";
+import { useNotifs, usePrefs, useSheets } from "@/components/sheets";
+import { useCountUp } from "@/components/Confetti";
 import { asset } from "@/lib/asset";
 import { CLINICAL_DONE, CLINICAL_TOTAL, CONFIRM_DEADLINE, DEMO_TODAY, TERMS } from "@/lib/data";
 import { daysUntil, parse } from "@/lib/format";
@@ -14,17 +16,13 @@ export default function Home() {
   const pending = pendingSent(tester);
   const pct = Math.round((CLINICAL_DONE / CLINICAL_TOTAL) * 100);
 
-  // upozornenia – časť je dynamická podľa toho, čo tester urobil
-  type N = { id: string; icon: string; lime: boolean; href?: string; title: string; when: string };
-  const notifs: N[] = [];
-  for (const s of swapsOf(tester, "sent")) {
-    if (s.status === "accepted") notifs.push({ id: "vymena_prijata", icon: "repeat", lime: true, href: `/vymena/ziadost/${s.id}`, title: t("notif.swap_ok", { g: TERMS[s.term_key].group }), when: t("notif.just_now") });
-    if (s.status === "rejected") notifs.push({ id: "vymena_zamietnuta", icon: "repeat", lime: false, href: `/vymena/ziadost/${s.id}`, title: t("notif.swap_no", { g: TERMS[s.term_key].group }), when: t("notif.just_now") });
-  }
-  if (confirmed) notifs.push({ id: "potvrdene", icon: "check-sm", lime: true, href: "/termin", title: t("notif.confirmed"), when: t("notif.just_now") });
-  notifs.push({ id: "prideleny", icon: "pes", lime: !confirmed, href: "/termin", title: t("notif.assigned"), when: t("notif.today_at", { t: "8:12" }) });
-  notifs.push({ id: "ponuka_6a", icon: "repeat", lime: false, href: "/vymena", title: t("notif.offer", { g: "6A", range: f.range(TERMS.nov30.start, TERMS.nov30.end) }), when: t("yesterday") });
-  notifs.push({ id: "info_klinika", icon: "info", lime: false, title: t("notif.bring"), when: f.date("2026-11-07") });
+  const notifs = useNotifs();
+  const [prefs] = usePrefs();
+  const unseen = notifs.some((n) => n.fresh && !prefs.seen.includes(n.id));
+  const ui = useSheets();
+  const cDays = useCountUp(daysUntil(term.start), "dni");
+  const cDeadline = useCountUp(daysUntil(CONFIRM_DEADLINE), "termin");
+  const cPct = useCountUp(pct, "pct");
 
   return (
     <main className="content">
@@ -34,8 +32,8 @@ export default function Home() {
           <p className="t-bm">{t("home.hello", { name: "Lucia" })}</p>
         </div>
         <div style={{ display: "flex", gap: 8 }}>
-          <HBtn icon="search" label={t("a11y.search")} />
-          <HBtn icon="bell" label={t("a11y.notifications")} className="badge-dot" />
+          <HBtn icon="search" label={t("a11y.search")} onClick={ui.search} track="domov:hladat" />
+          <HBtn icon="bell" label={t("a11y.notifications")} className={unseen ? "badge-dot bell-ring" : ""} href="/upozornenia" />
         </div>
       </header>
 
@@ -87,7 +85,7 @@ export default function Home() {
       <div className="stats">
         <L className="stat" href="/kalendar" data-track="ukazovatel:do_praxe">
           <div className="stat__top"><span>{t("stat.to_practice")}</span><Icon name="clock" size={16} style={{ color: "var(--text)" }} /></div>
-          <p className="t-num">{t("days", { n: daysUntil(term.start) })}</p>
+          <p className="t-num">{t("days", { n: cDays })}</p>
           <p className="t-cap muted">{f.date(term.start)} · {t("practice.male")}</p>
         </L>
         <L className="stat" href="/termin" data-track="ukazovatel:potvrdit">
@@ -100,14 +98,14 @@ export default function Home() {
           ) : (
             <>
               <div className="stat__top"><span>{t("stat.confirm_by")}</span><Icon name="alert" size={16} style={{ color: "var(--orange)" }} /></div>
-              <p className="t-num">{t("days", { n: daysUntil(CONFIRM_DEADLINE) })}</p>
+              <p className="t-num">{t("days", { n: cDeadline })}</p>
               <p className="t-cap muted">{t("stat.deadline", { date: f.date(CONFIRM_DEADLINE, true) })}</p>
             </>
           )}
         </L>
         <L className="stat" href="/profil" data-track="ukazovatel:splnene">
           <div className="stat__top"><span>{t("stat.done")}</span><Icon name="paw" size={16} style={{ color: "var(--text)" }} /></div>
-          <p className="t-num">{pct} %</p>
+          <p className="t-num">{cPct} %</p>
           <p className="t-cap muted">{t("stat.hours", { done: CLINICAL_DONE, total: CLINICAL_TOTAL })}</p>
           <div className="progress"><i style={{ width: `${pct}%` }} /></div>
         </L>
@@ -121,7 +119,7 @@ export default function Home() {
       <section className="surface notif-box" aria-labelledby="notif-h">
         <div className="row-between" style={{ paddingBottom: 6 }}>
           <p className="t-label" id="notif-h">{t("home.notifications")}</p>
-          <button type="button" className="t-cap muted" data-soon="upozornenia:vsetky">{t("all")}</button>
+          <L className="t-cap muted" href="/upozornenia" data-track="upozornenia:vsetky">{t("all")}</L>
         </div>
         {notifs.slice(0, 4).map((n) => {
           const inner = (
@@ -134,7 +132,7 @@ export default function Home() {
           return n.href ? (
             <L key={n.id} className="notif" href={n.href} data-track={`upozornenie:${n.id}`}>{inner}</L>
           ) : (
-            <div key={n.id} className="notif" data-soon={`upozornenie:${n.id}`} role="button" tabIndex={0}>{inner}</div>
+            <button key={n.id} type="button" className="notif" onClick={ui.bring} data-track={`upozornenie:${n.id}`}>{inner}</button>
           );
         })}
       </section>

@@ -82,7 +82,7 @@ export function Behaviors() {
       }
 
       const el = target.closest<HTMLElement>("[data-track], a, button");
-      if (el && !el.closest(".sheet")) {
+      if (el && !el.closest(".sheet--confirm")) {
         const name = el.dataset.track || el.getAttribute("aria-label") || el.textContent?.trim().slice(0, 40) || el.tagName;
         track("click", name, el.textContent?.trim().slice(0, 60));
       }
@@ -146,7 +146,7 @@ export function Behaviors() {
       </div>
       <div className={`sheet-bg ${sheet ? "show" : ""}`} role="dialog" aria-modal="true" aria-labelledby="sheet-title" onClick={(e) => e.target === e.currentTarget && cancelSheet()}>
         {sheet && (
-          <div className="sheet">
+          <div className="sheet sheet--confirm">
             <p className="t-heading" id="sheet-title">{sheet.title}</p>
             <p className="t-body muted">{sheet.text}</p>
             <button className="btn btn--dark" id="sheet-ok" type="button" onClick={okSheet}>{sheet.ok}</button>

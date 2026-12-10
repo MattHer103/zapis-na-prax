@@ -2,6 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { useApp } from "@/components/AppProvider";
+import { useSheets } from "@/components/sheets";
 import { Icon } from "@/components/Icon";
 import { HBtn, HeaderBar, L } from "@/components/ui";
 import { CONFIRM_DEADLINE, PRACTICES } from "@/lib/data";
@@ -12,12 +13,18 @@ export default function Terms() {
   const r = useSearchParams().get("rocnik") || "";
   const year = (YEARS as readonly string[]).includes(r) ? r : "6";
   const { state: tester, t, f, term } = useApp();
+  const ui = useSheets();
   const confirmed = !!tester.confirmed_at;
   const showList = year === "all" || year === "6";
 
   return (
     <main className="content">
-      <HeaderBar left={<HBtn icon="search" label={t("a11y.search")} />} title={t("terms.title")} right={<HBtn icon="dots" label={t("a11y.more")} />} />
+      <HeaderBar left={<HBtn icon="search" label={t("a11y.search")} onClick={ui.search} track="terminy:hladat" />} title={t("terms.title")} right={<HBtn icon="dots" label={t("a11y.more")} track="terminy:menu" onClick={() => ui.more([
+          { icon: "calendar", label: t("more.calendar"), track: "terminy:menu_kalendar", onClick: () => ui.go("/kalendar") },
+          { icon: "repeat", label: t("more.swap"), track: "terminy:menu_vymena", onClick: () => ui.go("/vymena") },
+          { icon: "download", label: t("more.ics"), track: "terminy:menu_ics", onClick: ui.ics },
+          { icon: "help", label: t("more.help"), track: "terminy:menu_help", onClick: () => ui.help("terms") },
+        ], "terminy")} />} />
 
       <div className="chips">
         <span className="chip chip--on" aria-current="page">{t("terms.semester")}</span>

@@ -2,6 +2,7 @@
 
 import { useSearchParams } from "next/navigation";
 import { useApp } from "@/components/AppProvider";
+import { useSheets } from "@/components/sheets";
 import { Icon } from "@/components/Icon";
 import { HBtn, HeaderBar, L } from "@/components/ui";
 import { DEMO_TODAY, EXAMS, HOLIDAYS, TERMS, type TermKey } from "@/lib/data";
@@ -10,6 +11,7 @@ import { addDays, dow, parse, ymd } from "@/lib/format";
 export default function Calendar() {
   const qm = useSearchParams().get("m") || "";
   const { state: tester, t, f, term } = useApp();
+  const ui = useSheets();
   const m = /^\d{4}-\d{2}$/.test(qm) ? qm : term.start.slice(0, 7);
   const first = parse(m + "-01");
   const last = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0));
@@ -27,12 +29,16 @@ export default function Calendar() {
 
   return (
     <main className="content">
-      <HeaderBar left={<HBtn icon="x" label={t("a11y.close")} href={back} />} title={t("cal.title")} right={<HBtn icon="dots" label={t("a11y.more")} />} />
+      <HeaderBar left={<HBtn icon="x" label={t("a11y.close")} href={back} />} title={t("cal.title")} right={<HBtn icon="dots" label={t("a11y.more")} track="kalendar:menu" onClick={() => ui.more([
+          { icon: "calendar", label: t("more.today"), track: "kalendar:menu_dnes", onClick: () => ui.go("/kalendar?m=2026-11") },
+          { icon: "download", label: t("more.ics"), track: "kalendar:menu_ics", onClick: ui.ics },
+          { icon: "help", label: t("more.help"), track: "kalendar:menu_help", onClick: () => ui.help("calendar") },
+        ], "kalendar")} />} />
 
       <div className="chips">
         <L className="chip" href="/terminy" data-track="kalendar:cip_semester">{t("terms.semester")}</L>
         <span className="chip chip--on" aria-current="page">{t("terms.calendar")}</span>
-        <HBtn icon="search" label={t("a11y.search")} className="icon-btn--sm" />
+        <HBtn icon="search" label={t("a11y.search")} className="icon-btn--sm" onClick={ui.search} track="kalendar:hladat" />
       </div>
 
       <section className="surface month" aria-label={f.monthTitle(first)}>

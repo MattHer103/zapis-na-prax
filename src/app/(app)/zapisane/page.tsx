@@ -3,14 +3,16 @@
 import { useApp } from "@/components/AppProvider";
 import { Icon } from "@/components/Icon";
 import { IcsButton, L } from "@/components/ui";
+import { Confetti } from "@/components/Confetti";
 
 export default function Confirmed() {
   const { t, f, term } = useApp();
 
   return (
     <main className="content content--gap16">
+      <Confetti origin={[0.5, 0.3]} />
       <div className="spacer" />
-      <div className="success pop" aria-hidden="true"><Icon name="check" size={36} /></div>
+      <div className="success" aria-hidden="true"><Icon name="check" size={36} /></div>
       <h1 className="t-h0">{t("done.title")}</h1>
       <p className="t-body muted">{t("done.text")}</p>
       <div className="surface kv-box">

@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef } from "react";
 import { useApp } from "@/components/AppProvider";
 import { Icon } from "@/components/Icon";
+import { useSheets } from "@/components/sheets";
 import { asset } from "@/lib/asset";
 
 /**
@@ -12,6 +13,7 @@ import { asset } from "@/lib/asset";
  */
 export default function LoginPage() {
   const { ready, state, lang, t, a } = useApp();
+  const ui = useSheets();
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
 
@@ -70,7 +72,7 @@ export default function LoginPage() {
               </button>
             </label>
             <div style={{ display: "flex", justifyContent: "flex-end", paddingRight: 6 }}>
-              <button type="button" className="t-label" data-soon="login:zabudnute_heslo">{t("login.forgot")}</button>
+              <button type="button" className="t-label" data-track="login:zabudnute_heslo" onClick={ui.forgot}>{t("login.forgot")}</button>
             </div>
             <button type="submit" hidden aria-hidden="true" tabIndex={-1} />
           </form>

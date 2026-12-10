@@ -1,6 +1,7 @@
 "use client";
 
 import { useApp } from "@/components/AppProvider";
+import { useSheets } from "@/components/sheets";
 import { ActionForm, HBtn, HeaderBar, L } from "@/components/ui";
 import { HOME_TERM, TERMS, term } from "@/lib/data";
 import { swapOffers, swapsOf, type Swap } from "@/lib/state";
@@ -14,13 +15,18 @@ const TAG: Record<Swap["status"], [string, string]> = {
 
 export default function Requests() {
   const { state: tester, t, f, term: own, a } = useApp();
+  const ui = useSheets();
   const sent = swapsOf(tester, "sent");
   const received = swapsOf(tester, "received");
   const mine = f.range(own.start, own.end);
 
   return (
     <main className="content">
-      <HeaderBar left={<HBtn icon="arrowL" label={t("back")} href="/vymena" />} title={t("swap.title")} right={<HBtn icon="dots" label={t("a11y.more")} />} />
+      <HeaderBar left={<HBtn icon="arrowL" label={t("back")} href="/vymena" />} title={t("swap.title")} right={<HBtn icon="dots" label={t("a11y.more")} track="vymena:menu" onClick={() => ui.more([
+          { icon: "repeat", label: t("more.swap"), track: "vymena:menu_ponuky", onClick: () => ui.go("/vymena") },
+          { icon: "reset", label: t("more.refresh"), track: "vymena:menu_obnovit", onClick: ui.refresh },
+          { icon: "help", label: t("more.help"), track: "vymena:menu_help", onClick: () => ui.help("swap") },
+        ], "vymena")} />} />
 
       <div className="chips">
         <L className="chip" href="/vymena" data-track="ziadosti:cip_ponuky">{t("swap.offers", { n: swapOffers(tester).length })}</L>

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { AppProvider } from "@/components/AppProvider";
 import { Behaviors } from "@/components/Behaviors";
+import { SheetProvider } from "@/components/Sheet";
 import { asset } from "@/lib/asset";
 import "./globals.css";
 
@@ -25,8 +26,10 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="sk">
       <body>
         <AppProvider>
-          {children}
-          <Behaviors />
+          <SheetProvider>
+            {children}
+            <Behaviors />
+          </SheetProvider>
         </AppProvider>
       </body>
     </html>

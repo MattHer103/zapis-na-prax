@@ -1,21 +1,62 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
+import { useRef } from "react";
+import { CampusMap, useMapCamera } from "@/components/CampusMap";
+import { useSheets } from "@/components/sheets";
+import { DESTS, START, isDest, routeMeters, walkMin, type DestKey, type Pt } from "@/lib/nav";
 import { useApp } from "@/components/AppProvider";
 import { Icon } from "@/components/Icon";
 import { HBtn, HeaderBar, L } from "@/components/ui";
 import { EXTERNAL, PRACTICES } from "@/lib/data";
-import { asset } from "@/lib/asset";
 
 const MAPS = "https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent("UVLF, Komenského 73, Košice");
 
 export default function Places() {
-  const chip = useSearchParams().get("typ") === "mimo" ? "mimo" : "kliniky";
-  const { t, f, term } = useApp();
+  const sp = useSearchParams();
+  const chip = sp.get("typ") === "mimo" ? "mimo" : "kliniky";
+  const qd = sp.get("ciel");
+  const dest: DestKey = isDest(qd) ? qd : "male";
+  const { t, f, term, log, toast } = useApp();
+  const ui = useSheets();
+  const router = useRouter();
+  const cam = useMapCamera();
+  const mapRef = useRef<HTMLDivElement>(null);
+  const d = DESTS[dest];
+  const m = routeMeters(d.route);
+  const min = walkMin(m);
+  const [sx, sy] = d.route[0];
+  const [ex, ey] = d.route[d.route.length - 1];
+  const mid: Pt = [(sx + ex) / 2, (sy + ey) / 2];
+
+  const select = (k: DestKey) => {
+    cam.setCenter(null);
+    router.replace(`/pracoviska?ciel=${k}`, { scroll: false });
+    mapRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
+
+  const locate = () => {
+    cam.setLocating(true);
+    toast(t("locate.searching"));
+    log("action", "moja_poloha");
+    setTimeout(() => {
+      cam.setZoom(2.2);
+      cam.setCenter(START);
+      toast(t("locate.ok"));
+    }, 700);
+  };
 
   return (
     <main className="content">
-      <HeaderBar left={<HBtn icon="search" label={t("a11y.search")} />} title={t("places.title")} right={<HBtn icon="dots" label={t("a11y.more")} />} />
+      <HeaderBar
+        left={<HBtn icon="search" label={t("a11y.search")} onClick={ui.search} track="pracoviska:hladat" />}
+        title={t("places.title")}
+        right={<HBtn icon="dots" label={t("a11y.more")} track="pracoviska:menu" onClick={() => ui.more([
+          { icon: "nav", label: t("more.nav"), track: "pracoviska:menu_nav", onClick: () => ui.go(`/navigacia?ciel=${dest}`) },
+          { icon: "ext", label: t("more.gmaps"), track: "pracoviska:menu_gmaps", onClick: () => window.open(MAPS, "_blank", "noopener") },
+          { icon: "help", label: t("more.help"), track: "pracoviska:menu_help", onClick: () => ui.help("places") },
+        ], "pracoviska")} />}
+      />
 
       <div className="chips">
         <L className={`chip ${chip === "kliniky" ? "chip--on" : ""}`} href="/pracoviska" data-track="pracoviska:cip_kliniky">{t("places.clinics")}</L>
@@ -24,61 +65,57 @@ export default function Places() {
 
       {chip === "kliniky" ? (
         <>
-          <div className="map" aria-label={t("places.map")}>
-            <div className="map__inner" id="map-inner">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={asset("/img/mapa.svg")} alt="" width={354} height={330} />
-              <span className="map__lbl map__street" style={{ left: 250, top: 6 }}>Komenského</span>
-              <span className="map__lbl map__lbl--main" style={{ left: 96, top: 108 }}>{t("practice.male")}</span>
-              <span className="map__lbl" style={{ left: 262, top: 58 }}>{t("practice.kone")}</span>
-              <span className="map__lbl" style={{ left: 230, top: 118 }}>{t("places.rectorate")}</span>
-              <span className="map__lbl" style={{ left: 96, top: 186 }}>{t("practice.prezuvavce")}</span>
-              <span className="map__lbl" style={{ left: 96, top: 244 }}>{t("practice.osipane")}</span>
-              <span className="map__lbl" style={{ left: 230, top: 184 }}>{t("places.exotics")}</span>
-              <span className="map__lbl" style={{ left: 300, top: 232 }}>{t("places.park")}</span>
-              <span className="map__lbl map__p" style={{ left: 28, top: 80 }}>P</span>
-              <span className="map__lbl" style={{ left: 4, top: 126 }}>{t("places.gate")}</span>
-              <span className="map__me" aria-label={t("places.you")} />
-              <L className="map__pin" href="/termin" aria-label={t("practice.male")} data-track="pracoviska:pin"><Icon name="pes" size={18} /></L>
-              <span className="map__bubble"><Icon name="walk" size={14} />3 min</span>
-            </div>
-            <span className="map__north">S</span>
-            <div className="map__ctrl" style={{ top: 188 }}>
-              <button type="button" data-zoom="1" aria-label={t("places.zoom_in")} data-track="pracoviska:zoom_plus"><Icon name="plus" size={18} /></button>
-              <hr />
-              <button type="button" data-zoom="-1" aria-label={t("places.zoom_out")} data-track="pracoviska:zoom_minus"><Icon name="minus" size={18} /></button>
-            </div>
-            <div className="map__ctrl" style={{ top: 278 }}>
-              <button type="button" aria-label={t("places.locate")} data-soon="pracoviska:moja_poloha"><Icon name="locate" size={18} /></button>
-            </div>
-            <div className="map__scale">50 m<i /></div>
+          <div className="map" aria-label={t("places.map")} ref={mapRef}>
+            <CampusMap
+              dest={dest}
+              mode="preview"
+              zoom={cam.zoom}
+              center={cam.center ?? (cam.zoom > 1 ? mid : null)}
+              bubble={t("nav.min", { n: min })}
+              onPin={() => ui.go(`/navigacia?ciel=${dest}`)}
+            >
+              <span className="map__north">S</span>
+              <div className="map__ctrl" style={{ top: 188 }}>
+                <button type="button" aria-label={t("places.zoom_in")} data-track="pracoviska:zoom_plus" onClick={() => cam.setZoom((z) => Math.min(2.6, z + 0.4))}><Icon name="plus" size={18} /></button>
+                <hr />
+                <button type="button" aria-label={t("places.zoom_out")} data-track="pracoviska:zoom_minus" onClick={() => { cam.setZoom((z) => Math.max(1, z - 0.4)); cam.setCenter(null); }}><Icon name="minus" size={18} /></button>
+              </div>
+              <div className="map__ctrl" style={{ top: 278 }}>
+                <button type="button" aria-label={t("places.locate")} data-track="pracoviska:moja_poloha" className={cam.locating ? "is-locating" : ""} onClick={locate}><Icon name="locate" size={18} /></button>
+              </div>
+              <div className="map__scale">50 m<i /></div>
+            </CampusMap>
           </div>
 
           <div className="route">
             <Icon name="walk" size={18} />
             <div className="route__body">
-              <p className="t-bm">{t("practice.male")} · {t("pavilion", { n: 12 })}</p>
-              <p className="t-cap muted">{t("places.route")}</p>
+              <p className="t-bm">{t(`practice.${dest}`)} · {t("pavilion", { n: d.pavilion })}</p>
+              <p className="t-cap muted">{t("places.walk", { min, m })}</p>
             </div>
-            <a className="pill pill--lime" href={MAPS} target="_blank" rel="noopener noreferrer" data-track="pracoviska:navigovat" style={{ padding: "10px 16px" }}>
+            <L className="pill pill--lime" href={`/navigacia?ciel=${dest}`} data-track={`pracoviska:navigovat_${dest}`} style={{ padding: "10px 16px" }}>
               <Icon name="nav" size={14} />{t("places.navigate")}
-            </a>
+            </L>
           </div>
 
           <div className="rows">
-            <L className="place place--mine" href="/termin" data-track="pracoviska:male">
-              <span className="place__ico"><Icon name="pes" size={22} /></span>
-              <span className="place__body"><span className="t-title">{t("practice.male")}</span><span className="t-cap">{t("pavilion", { n: 12 })} · {t("places.your", { date: f.date(term.start) })}</span></span>
-              <Icon name="arrowR" size={22} />
-            </L>
-            {(["kone", "prezuvavce", "osipane"] as const).map((k) => {
+            {(["male", "kone", "prezuvavce", "osipane"] as const).map((k) => {
               const p = PRACTICES[k];
+              const r = DESTS[k].route;
+              const sel = k === dest;
               return (
-                <L key={k} className="place" href={`/zaznamnik?prax=${k}`} data-track={`pracoviska:${k}`}>
-                  <span className="place__ico"><Icon name={p.icon} size={22} /></span>
-                  <span className="place__body"><span className="t-title">{t(`practice.${k}`)}</span><span className="t-cap">{t("pavilion", { n: p.pavilion })} · {p.next ? t("places.from", { date: f.date(p.next) }) : `${p.done} / ${p.total} h`}</span></span>
-                  <Icon name="arrowR" size={22} />
-                </L>
+                <div key={k} className={`place ${k === "male" ? "place--mine" : ""} ${sel ? "place--sel" : ""}`}>
+                  <button type="button" className="place__main" onClick={() => select(k)} aria-pressed={sel} data-track={`pracoviska:vybrat_${k}`}>
+                    <span className="place__ico"><Icon name={p.icon} size={22} /></span>
+                    <span className="place__body">
+                      <span className="t-title">{t(`practice.${k}`)}</span>
+                      <span className="t-cap">{t("pavilion", { n: p.pavilion })} · {k === "male" ? t("places.your", { date: f.date(term.start) }) : p.next ? t("places.from", { date: f.date(p.next) }) : `${p.done} / ${p.total} h`} · {t("nav.min", { n: walkMin(routeMeters(r)) })}</span>
+                    </span>
+                  </button>
+                  <L className="icon-btn icon-btn--sm" href={k === "male" ? "/termin" : `/zaznamnik?prax=${k}`} aria-label={k === "male" ? t("detail.title") : t("places.logbook")} data-track={`pracoviska:detail_${k}`}>
+                    <Icon name="arrowR" size={18} />
+                  </L>
+                </div>
               );
             })}
           </div>

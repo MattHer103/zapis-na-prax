@@ -2,6 +2,7 @@
 
 import { useRouter, useSearchParams } from "next/navigation";
 import { useApp } from "@/components/AppProvider";
+import { useSheets } from "@/components/sheets";
 import { ActionForm, HBtn, HeaderBar, L } from "@/components/ui";
 import { term } from "@/lib/data";
 import { pendingSent, swapOffers, swapsOf } from "@/lib/state";
@@ -13,6 +14,7 @@ export default function Swap() {
   const filter = (FILTERS as readonly string[]).includes(qp) ? qp : "male";
   const router = useRouter();
   const { state: tester, t, f, term: own, a } = useApp();
+  const ui = useSheets();
   const offers = swapOffers(tester).map(term);
   const pending = pendingSent(tester);
   const received = swapsOf(tester, "received").filter((s) => s.status === "pending").length;
@@ -21,7 +23,11 @@ export default function Swap() {
 
   return (
     <main className="content">
-      <HeaderBar left={<HBtn icon="arrowL" label={t("back")} href={back} />} title={t("swap.title")} right={<HBtn icon="dots" label={t("a11y.more")} />} />
+      <HeaderBar left={<HBtn icon="arrowL" label={t("back")} href={back} />} title={t("swap.title")} right={<HBtn icon="dots" label={t("a11y.more")} track="vymena:menu" onClick={() => ui.more([
+          { icon: "repeat", label: t("more.requests"), track: "vymena:menu_ziadosti", onClick: () => ui.go("/vymena/ziadosti") },
+          { icon: "reset", label: t("more.refresh"), track: "vymena:menu_obnovit", onClick: ui.refresh },
+          { icon: "help", label: t("more.help"), track: "vymena:menu_help", onClick: () => ui.help("swap") },
+        ], "vymena")} />} />
 
       <div className="chips">
         <span className="chip chip--on" aria-current="page">{t("swap.offers", { n: offers.length })}</span>

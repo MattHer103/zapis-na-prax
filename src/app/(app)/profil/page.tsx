@@ -1,6 +1,7 @@
 "use client";
 
 import { useApp } from "@/components/AppProvider";
+import { PERIOD_HOURS, usePrefs, useSheets } from "@/components/sheets";
 import { Icon } from "@/components/Icon";
 import { Gauge, HBtn, L, Ring } from "@/components/ui";
 import { CLINICAL_DONE, CLINICAL_TOTAL, EXTERNAL, PRACTICES, type PracticeKey } from "@/lib/data";
@@ -9,6 +10,9 @@ const BARS: [number, number | null][] = [[1, null], [2, null], [3, null], [4, nu
 
 export default function Profile() {
   const { state: tester, t, f, term } = useApp();
+  const ui = useSheets();
+  const [prefs, setPrefs] = usePrefs();
+  const [hDone, hTotal] = PERIOD_HOURS[prefs.period] ?? PERIOD_HOURS.whole;
   const confirmed = !!tester.confirmed_at;
   const pct = Math.round((CLINICAL_DONE / CLINICAL_TOTAL) * 100);
   const clinics: PracticeKey[] = ["vtaky", "male", "kone", "prezuvavce", "osipane"];
@@ -29,13 +33,13 @@ export default function Profile() {
       <section className="hours">
         <div className="row-between">
           <p className="t-label">{t("detail.clinical")}</p>
-          <button type="button" className="select-pill" data-soon="profil:obdobie">{t("profile.whole")}<Icon name="chevD" size={14} /></button>
+          <button type="button" className="select-pill" data-track="profil:obdobie" onClick={() => ui.period(prefs.period, (k) => setPrefs((p) => ({ ...p, period: k })))}>{t(`period.${prefs.period}`)}<Icon name="chevD" size={14} /></button>
         </div>
         <div className="gauge">
-          <Gauge done={CLINICAL_DONE} total={CLINICAL_TOTAL} />
-          <div className="gauge__val"><p>{CLINICAL_DONE}</p><p className="t-cap">{t("profile.of_hours", { n: CLINICAL_TOTAL })}</p></div>
+          <Gauge done={hDone} total={hTotal} />
+          <div className="gauge__val"><p>{hDone}</p><p className="t-cap">{t("profile.of_hours", { n: hTotal })}</p></div>
         </div>
-        <div className="row-between"><p className="t-cap">0 h</p><p className="t-label">{t("profile.pct", { n: pct })}</p><p className="t-cap">{CLINICAL_TOTAL} h</p></div>
+        <div className="row-between"><p className="t-cap">0 h</p><p className="t-label">{t("profile.pct", { n: Math.round((hDone / hTotal) * 100) })}</p><p className="t-cap">{hTotal} h</p></div>
       </section>
 
       <div className="mini-stats">
@@ -127,7 +131,7 @@ export default function Profile() {
         </div>
         <div style={{ display: "flex", gap: 8 }}>
           <L className="pill pill--lime" href="/zaznamnik" data-track="profil:otvorit_zaznamnik" style={{ padding: "10px 14px 10px 16px" }}>{t("open")}<Icon name="arrowUR" size={14} /></L>
-          <button type="button" className="pill pill--white-line" data-soon="profil:stiahnut_pdf">{t("profile.pdf")}</button>
+          <button type="button" className="pill pill--white-line" data-track="profil:stiahnut_pdf" onClick={ui.profilePdf}>{t("profile.pdf")}</button>
         </div>
       </section>
 

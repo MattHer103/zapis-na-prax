@@ -12,10 +12,10 @@ export function L(props: ComponentProps<typeof Link>) {
 }
 
 /** Kruhové tlačidlo v hlavičke. Bez href = funkcia mimo MVP (toast + log „mŕtvy klik“). */
-export function HBtn({ icon, label, href, className = "" }: { icon: string; label: string; href?: string; className?: string }) {
+export function HBtn({ icon, label, href, className = "", onClick, track }: { icon: string; label: string; href?: string; className?: string; onClick?: () => void; track?: string }) {
   if (!href) {
     return (
-      <button type="button" className={`icon-btn ${className}`} aria-label={label} data-soon={`hlavicka:${icon}`}>
+      <button type="button" className={`icon-btn ${className}`} aria-label={label} onClick={onClick} data-track={track || `hlavicka:${icon}`} {...(onClick ? {} : { "data-soon": `hlavicka:${icon}` })}>
         <Icon name={icon} size={20} />
       </button>
     );
@@ -61,7 +61,7 @@ export function Gauge({ done, total }: { done: number; total: number }) {
     const on = i < filled;
     const r1 = 146, r0 = r1 - (on ? 26 : 18);
     return (
-      <line key={i} x1={(157 + r0 * Math.cos(a)).toFixed(1)} y1={(160 - r0 * Math.sin(a)).toFixed(1)} x2={(157 + r1 * Math.cos(a)).toFixed(1)} y2={(160 - r1 * Math.sin(a)).toFixed(1)} stroke={on ? "#15235a" : "rgba(21,35,90,.22)"} strokeWidth="3" strokeLinecap="round" />
+      <line key={i} style={{ animationDelay: `${120 + i * 14}ms` }} x1={(157 + r0 * Math.cos(a)).toFixed(1)} y1={(160 - r0 * Math.sin(a)).toFixed(1)} x2={(157 + r1 * Math.cos(a)).toFixed(1)} y2={(160 - r1 * Math.sin(a)).toFixed(1)} stroke={on ? "#15235a" : "rgba(21,35,90,.22)"} strokeWidth="3" strokeLinecap="round" />
     );
   });
   return (
