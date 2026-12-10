@@ -1,0 +1,80 @@
+"use client";
+
+import { useSearchParams } from "next/navigation";
+import { useApp } from "@/components/AppProvider";
+import { Icon } from "@/components/Icon";
+import { HBtn, HeaderBar, L } from "@/components/ui";
+import { CONFIRM_DEADLINE, PRACTICES } from "@/lib/data";
+
+const YEARS = ["all", "3", "4", "5", "6"] as const;
+
+export default function Terms() {
+  const r = useSearchParams().get("rocnik") || "";
+  const year = (YEARS as readonly string[]).includes(r) ? r : "6";
+  const { state: tester, t, f, term } = useApp();
+  const confirmed = !!tester.confirmed_at;
+  const showList = year === "all" || year === "6";
+
+  return (
+    <main className="content">
+      <HeaderBar left={<HBtn icon="search" label={t("a11y.search")} />} title={t("terms.title")} right={<HBtn icon="dots" label={t("a11y.more")} />} />
+
+      <div className="chips">
+        <span className="chip chip--on" aria-current="page">{t("terms.semester")}</span>
+        <L className="chip" href="/kalendar" data-track="terminy:cip_kalendar">{t("terms.calendar")}</L>
+      </div>
+
+      <div className="filters" role="group" aria-label={t("terms.year")}>
+        <span className="filters__label">{t("terms.year")}</span>
+        {YEARS.map((y) => (
+          <L key={y} className={`filter ${year === y ? "filter--on" : ""}`} href={`/terminy?rocnik=${y}`} data-track={`terminy:rocnik_${y}`} aria-current={year === y ? "true" : undefined}>
+            {y === "all" ? t("all") : `${y}.`}
+          </L>
+        ))}
+      </div>
+
+      <section className="surface p16" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+        <div className="row-between"><p className="t-label">{t("terms.status")}</p><Icon name="code" size={18} /></div>
+        <div className="counts">
+          <div className="count" style={{ background: "var(--sage)" }}><p className="t-xl">1</p><p>{t("terms.finished")}</p></div>
+          <div className="count" style={{ background: "var(--lime)" }}><p className="t-xl">{confirmed ? 0 : 1}</p><p>{t("terms.to_confirm")}</p></div>
+          <div className="count" style={{ background: "#fff" }}><p className="t-xl">{confirmed ? 5 : 4}</p><p>{t("terms.ongoing")}</p></div>
+        </div>
+      </section>
+
+      {showList ? (
+        <>
+          <p className="section-label">{year === "all" ? t("terms.list_all") : t("terms.list", { y: 6 })}</p>
+          <L className={`practice ${confirmed ? "" : "practice--hot"}`} href="/termin" data-track="terminy:male">
+            <span className="practice__ico"><Icon name="pes" size={26} /></span>
+            <p className="t-card practice__name">{t("practice.male")}</p>
+            <div className="practice__meta">
+              <p>{confirmed ? t("terms.from") : t("stat.confirm_by")}</p>
+              <p>{f.date(confirmed ? term.start : CONFIRM_DEADLINE)}</p>
+            </div>
+            <Icon name="arrowR" size={20} />
+          </L>
+          {(["osipane", "kone", "prezuvavce"] as const).map((k) => {
+            const p = PRACTICES[k];
+            return (
+              <L key={k} className="practice" href={`/zaznamnik?prax=${k}`} data-track={`terminy:${k}`}>
+                <span className="practice__ico"><Icon name={p.icon} size={26} /></span>
+                <p className="t-card practice__name">{t(`practice.${k}`)}</p>
+                <div className="practice__meta">
+                  <p>{p.next ? t("terms.next_block") : t("terms.state")}</p>
+                  <p>{p.next ? f.date(p.next) : `${p.done} / ${p.total} h`}</p>
+                </div>
+                <Icon name="arrowR" size={20} />
+              </L>
+            );
+          })}
+        </>
+      ) : (
+        <>
+          <p className="section-label">{t("terms.list", { y: year })}</p>
+          <div className="empty">{t("terms.empty_year")}</div>
+        </>
+      )}
+    </main>
+  );
+}
