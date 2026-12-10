@@ -5,7 +5,7 @@ import { useApp } from "@/components/AppProvider";
 import { useSheets } from "@/components/sheets";
 import { Icon } from "@/components/Icon";
 import { HBtn, HeaderBar, L } from "@/components/ui";
-import { DEMO_TODAY, EXAMS, HOLIDAYS, TERMS, type TermKey } from "@/lib/data";
+import { BLOCKS, DEMO_TODAY, EXAMS, HOLIDAYS, TERMS, type TermKey } from "@/lib/data";
 import { addDays, dow, parse, ymd } from "@/lib/format";
 
 export default function Calendar() {
@@ -64,7 +64,10 @@ export default function Calendar() {
               href = "/termin";
             } else {
               const swap = (Object.keys(TERMS) as TermKey[]).some((k) => k !== tester.term_key && inRange(d, TERMS[k].start, TERMS[k].end));
-              if (swap) { cls.push("day--past"); href = "/vymena"; } else cls.push("day--work");
+              const blk = BLOCKS.find((b) => !b.term && inRange(d, b.start, ymd(addDays(parse(b.start), 4))));
+              if (swap) { cls.push("day--past"); href = "/vymena"; }
+              else if (blk) { cls.push("day--block"); if (d === blk.start) cls.push("day--start"); href = `/zaznamnik?prax=${blk.prax}`; }
+              else cls.push("day--work");
               if (EXAMS.includes(d)) cls.push("day--exam");
             }
             if (d === DEMO_TODAY) cls.push("day--today");
@@ -78,6 +81,7 @@ export default function Calendar() {
         <div className="legend">
           <span><i style={{ background: "var(--lime)" }} />{t("cal.mine")}</span>
           <span><i style={{ background: "var(--chip)" }} />{t("cal.swap")}</span>
+          <span><i style={{ background: "var(--sage)" }} />{t("cal.other")}</span>
           <span><i style={{ background: "var(--orange)", width: 6, height: 6 }} />{t("cal.exam")}</span>
           <span><i style={{ border: "1px solid #7d859e" }} />{t("cal.holiday")}</span>
         </div>

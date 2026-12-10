@@ -5,7 +5,7 @@ import { useApp } from "@/components/AppProvider";
 import { useSheets } from "@/components/sheets";
 import { Icon } from "@/components/Icon";
 import { HBtn, HeaderBar, L } from "@/components/ui";
-import { CLINICAL_DONE, isPracticeKey, LOGBOOK, PRACTICES, type PracticeKey } from "@/lib/data";
+import { CLINICAL_DONE, HOURS_PER_DAY, isPracticeKey, LOGBOOK, PRACTICES, type PracticeKey } from "@/lib/data";
 import { addDays, parse } from "@/lib/format";
 
 const ORDER: PracticeKey[] = ["prezuvavce", "kone", "vtaky", "osipane", "male"];
@@ -53,7 +53,7 @@ export default function Logbook() {
             ) : <span className="icon-btn icon-btn--sm icon-btn--white" style={{ opacity: 0.4 }}><Icon name="chevL" size={14} /></span>}
             <div style={{ textAlign: "center" }}>
               <p className="t-bm">{title}</p>
-              <p className="t-cap muted">{t("logbook.semester")}</p>
+              <p className="t-cap muted">{t(Number(week.start.slice(5, 7)) >= 9 || Number(week.start.slice(5, 7)) <= 1 ? "sem.zs" : "sem.ls", { y: week.year })}</p>
             </div>
             {wi < weeks.length - 1 ? (
               <L className="icon-btn icon-btn--sm icon-btn--white" href={`/zaznamnik?prax=${prax}&w=${wi + 1}`} aria-label={t("logbook.next")} data-track="zaznamnik:dalsi_tyzden"><Icon name="chevR" size={14} /></L>
@@ -61,7 +61,7 @@ export default function Logbook() {
           </div>
 
           <div className="wk-sum">
-            <div><p className="t-bm">{week.days.length * 6} h</p><p className="t-cap">{t("logbook.this_week")}</p></div>
+            <div><p className="t-bm">{week.days.length * HOURS_PER_DAY} h</p><p className="t-cap">{t("logbook.this_week")}</p></div>
             <div><p className="t-bm nowrap">{p.done} / {p.total} h</p><p className="t-cap muted">{t("logbook.this_practice")}</p></div>
             <div><p className="t-bm">{CLINICAL_DONE} h</p><p className="t-cap muted">{t("logbook.total")}</p></div>
           </div>
@@ -73,7 +73,7 @@ export default function Logbook() {
                 <div key={i} className="att-row">
                   <div className="att-date"><p className="t-cap muted">{f.dayShort(day)}</p><p className="t-bm">{day.getUTCDate()}</p></div>
                   <div className="att-body"><p className="t-bm">7:30 – 13:30</p><p className="t-cap muted">{t(act)}</p></div>
-                  <div className="att-right"><p className="t-bm">6 h</p><span className="signed">{t("logbook.signed")}<Icon name="check-sm" size={12} /></span></div>
+                  <div className="att-right"><p className="t-bm">{HOURS_PER_DAY} h</p><span className="signed">{t("logbook.signed")}<Icon name="check-sm" size={12} /></span></div>
                 </div>
               );
             })}

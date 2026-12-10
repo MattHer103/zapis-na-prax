@@ -22,32 +22,78 @@ export const isTermKey = (k: unknown): k is TermKey => typeof k === "string" && 
 export const term = (key: TermKey): Term => ({ key, ...TERMS[key] });
 
 export type PracticeKey = "male" | "kone" | "prezuvavce" | "osipane" | "vtaky";
-export const PRACTICES: Record<PracticeKey, { icon: string; pavilion: number; done: number; total: number; next?: string }> = {
-  male: { icon: "pes", pavilion: 12, done: 60, total: 120 },
-  kone: { icon: "kon", pavilion: 5, done: 30, total: 90 },
-  prezuvavce: { icon: "krava", pavilion: 7, done: 60, total: 90 },
-  osipane: { icon: "prasa", pavilion: 3, done: 15, total: 60, next: "2027-01-11" },
-  vtaky: { icon: "vtak", pavilion: 9, done: 60, total: 60 },
+
+/** Požadovaný počet hodín klinickej praxe na kliniku (spolu 420 h). */
+const REQUIRED: Record<PracticeKey, number> = { vtaky: 60, male: 120, kone: 90, prezuvavce: 90, osipane: 60 };
+const META: Record<PracticeKey, { icon: string; pavilion: number; doctor: string }> = {
+  male: { icon: "pes", pavilion: 12, doctor: "MVDr. Šimková" },
+  kone: { icon: "kon", pavilion: 5, doctor: "MVDr. Horváthová" },
+  prezuvavce: { icon: "krava", pavilion: 7, doctor: "MVDr. Novák" },
+  osipane: { icon: "prasa", pavilion: 3, doctor: "MVDr. Baran" },
+  vtaky: { icon: "vtak", pavilion: 9, doctor: "MVDr. Kováč" },
 };
+
+/** Jeden blok praxe = 1 týždeň, po – pi, 7:30 – 13:30 = 5 × 6 h = 30 h. */
+export const HOURS_PER_DAY = 6;
+export const HOURS_PER_BLOCK = 5 * HOURS_PER_DAY;
+
+/**
+ * Bloky klinickej praxe – JEDINÝ zdroj všetkých čísel v appke (profil, domov, termíny, záznamník, PDF).
+ * year = ročník (akademický rok: 5. = 2025/26, 6. = 2026/27). done = odpracované a podpísané.
+ * Blok s term = true je termín Malých zvierat, ktorý sa zapisuje / vymieňa v appke (jeho dátum je v stave testera).
+ */
+export type Block = { prax: PracticeKey; start: string; year: 5 | 6; done: boolean; term?: boolean; days?: string[] };
+export const BLOCKS: Block[] = [
+  // 5. ročník · ZS 2025/26
+  { prax: "male", start: "2025-11-17", year: 5, done: true, days: ["log.ml_vakcinacia", "log.ml_macka", "log.ml_kastracia", "log.ml_derma", "log.ml_rtg"] },
+  // 5. ročník · LS 2025/26
+  { prax: "vtaky", start: "2026-03-09", year: 5, done: true, days: ["log.vt_papagaj", "log.vt_plazy", "log.vt_hydina", "log.vt_kralik", "log.vt_odber"] },
+  { prax: "vtaky", start: "2026-03-16", year: 5, done: true, days: ["log.vt_endoskopia", "log.vt_korytnacka", "log.vt_dravce", "log.vt_fretka", "log.vt_vakcinacia"] },
+  { prax: "male", start: "2026-04-13", year: 5, done: true, days: ["log.ml_otitida", "log.ml_anestezia", "log.ml_zuby", "log.ml_ortopedia", "log.ml_sono"] },
+  { prax: "osipane", start: "2026-05-11", year: 5, done: true, days: ["log.os_prasnice", "log.os_odber", "log.os_porod", "log.os_vakcinacia", "log.os_biobezpecnost"] },
+  // 6. ročník · ZS 2026/27 – odpracované
+  { prax: "kone", start: "2026-10-12", year: 6, done: true, days: ["log.kon_kulhavost", "log.kon_zuby", "log.kon_koliky", "log.kon_kopyta", "log.kon_rtg"] },
+  { prax: "prezuvavce", start: "2026-10-26", year: 6, done: true, days: ["log.amb_dojnice", "log.odber_krvi", "log.sono_gravidita", "log.paznechty", "log.vakcinacia"] },
+  { prax: "prezuvavce", start: "2026-11-02", year: 6, done: true, days: ["log.amb_vysetrenie", "log.chir_slez", "log.porod", "log.terapia_paznechte", "log.stado"] },
+  // 6. ročník – naplánované
+  { prax: "male", start: "2026-12-14", year: 6, done: false, term: true },
+  { prax: "osipane", start: "2027-01-11", year: 6, done: false },
+  { prax: "kone", start: "2027-02-08", year: 6, done: false },
+  { prax: "prezuvavce", start: "2027-03-01", year: 6, done: false },
+  { prax: "kone", start: "2027-04-12", year: 6, done: false },
+  { prax: "male", start: "2027-04-19", year: 6, done: false },
+];
+
+const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
+const doneOf = (k: PracticeKey) => BLOCKS.filter((b) => b.prax === k && b.done).length * HOURS_PER_BLOCK;
+/** najbližší naplánovaný blok (mimo zapisovaného termínu Malých zvierat) */
+const nextOf = (k: PracticeKey) => BLOCKS.find((b) => b.prax === k && !b.done && !b.term && b.start > DEMO_TODAY)?.start;
+
+export const PRACTICES: Record<PracticeKey, { icon: string; pavilion: number; doctor: string; done: number; total: number; next?: string }> =
+  Object.fromEntries(
+    (Object.keys(REQUIRED) as PracticeKey[]).map((k) => [k, { ...META[k], done: doneOf(k), total: REQUIRED[k], next: nextOf(k) }]),
+  ) as Record<PracticeKey, { icon: string; pavilion: number; doctor: string; done: number; total: number; next?: string }>;
+
 export const isPracticeKey = (k: unknown): k is PracticeKey => typeof k === "string" && k in PRACTICES;
 
-export const CLINICAL_DONE = 225;
-export const CLINICAL_TOTAL = 420;
+export const CLINICAL_DONE = sum(Object.values(PRACTICES).map((p) => p.done)); // 240
+export const CLINICAL_TOTAL = sum(Object.values(REQUIRED)); // 420
+export const CLINICS_FINISHED = Object.values(PRACTICES).filter((p) => p.done >= p.total).length; // 1 (vtáky)
 
-export type Week = { start: string; doctor: string; signed: string; days: string[] };
-export const LOGBOOK: Partial<Record<PracticeKey, Week[]>> = {
-  prezuvavce: [
-    { start: "2026-10-26", doctor: "MVDr. Novák", signed: "2026-10-30", days: ["log.amb_dojnice", "log.odber_krvi", "log.sono_gravidita", "log.paznechty", "log.vakcinacia"] },
-    { start: "2026-11-02", doctor: "MVDr. Novák", signed: "2026-11-06", days: ["log.amb_vysetrenie", "log.chir_slez", "log.porod", "log.terapia_paznechte", "log.stado"] },
-  ],
-  kone: [
-    { start: "2026-10-12", doctor: "MVDr. Horváthová", signed: "2026-10-16", days: ["log.kon_kulhavost", "log.kon_zuby", "log.kon_koliky", "log.kon_kopyta", "log.kon_rtg"] },
-  ],
-  vtaky: [
-    { start: "2026-03-09", doctor: "MVDr. Kováč", signed: "2026-03-13", days: ["log.vt_papagaj", "log.vt_plazy", "log.vt_hydina", "log.vt_kralik", "log.vt_odber"] },
-    { start: "2026-03-16", doctor: "MVDr. Kováč", signed: "2026-03-20", days: ["log.vt_endoskopia", "log.vt_korytnacka", "log.vt_dravce", "log.vt_fretka", "log.vt_vakcinacia"] },
-  ],
-};
+/** Hodiny v ročníku: odpracované + celkový plán (odpracované + naplánované bloky). */
+export function yearHours(year: 5 | 6) {
+  const bl = BLOCKS.filter((b) => b.year === year);
+  return { done: bl.filter((b) => b.done).length * HOURS_PER_BLOCK, plan: bl.length * HOURS_PER_BLOCK };
+}
+
+export type Week = { start: string; doctor: string; signed: string; days: string[]; year: 5 | 6 };
+/** Záznamník = podpísané týždne (podpis v piatok daného týždňa). */
+export const LOGBOOK: Partial<Record<PracticeKey, Week[]>> = {};
+for (const b of BLOCKS) {
+  if (!b.done || !b.days) continue;
+  const signed = new Date(Date.parse(b.start + "T00:00:00Z") + 4 * 86400000).toISOString().slice(0, 10);
+  (LOGBOOK[b.prax] ??= []).push({ start: b.start, doctor: META[b.prax].doctor, signed, days: b.days, year: b.year });
+}
 
 export const EXTERNAL = [
   { key: "svpu", year: 3, hours: 80 },

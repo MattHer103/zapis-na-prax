@@ -1,18 +1,22 @@
 "use client";
 
 import { useApp } from "@/components/AppProvider";
-import { PERIOD_HOURS, usePrefs, useSheets } from "@/components/sheets";
+import { periodHours, usePrefs, useSheets } from "@/components/sheets";
 import { Icon } from "@/components/Icon";
 import { Gauge, HBtn, L, Ring } from "@/components/ui";
-import { CLINICAL_DONE, CLINICAL_TOTAL, EXTERNAL, PRACTICES, type PracticeKey } from "@/lib/data";
+import { BLOCKS, CLINICAL_DONE, CLINICAL_TOTAL, CLINICS_FINISHED, EXTERNAL, PRACTICES, yearHours, type PracticeKey } from "@/lib/data";
 
-const BARS: [number, number | null][] = [[1, null], [2, null], [3, null], [4, null], [5, 140], [6, 85]];
 
 export default function Profile() {
   const { state: tester, t, f, term } = useApp();
   const ui = useSheets();
   const [prefs, setPrefs] = usePrefs();
-  const [hDone, hTotal] = PERIOD_HOURS[prefs.period] ?? PERIOD_HOURS.whole;
+  const [hDone, hTotal] = periodHours(prefs.period);
+  const y5 = yearHours(5);
+  const y6 = yearHours(6);
+  const barMax = Math.max(y5.plan, y6.plan);
+  const nextDates = [term.start, ...Object.values(PRACTICES).map((p) => p.next).filter((x): x is string => !!x)].sort();
+  const extDone = EXTERNAL.reduce((a, x) => a + x.hours, 0);
   const confirmed = !!tester.confirmed_at;
   const pct = Math.round((CLINICAL_DONE / CLINICAL_TOTAL) * 100);
   const clinics: PracticeKey[] = ["vtaky", "male", "kone", "prezuvavce", "osipane"];
@@ -43,25 +47,25 @@ export default function Profile() {
       </section>
 
       <div className="mini-stats">
-        <div><p className="t-title">1/5</p><p className="t-cap muted">{t("profile.clinics_done")}</p></div>
+        <div><p className="t-title">{CLINICS_FINISHED}/{Object.keys(PRACTICES).length}</p><p className="t-cap muted">{t("profile.clinics_done")}</p></div>
         <div><p className="t-title">{CLINICAL_TOTAL - CLINICAL_DONE} h</p><p className="t-cap muted">{t("profile.left")}</p></div>
-        <div><p className="t-title nowrap">{f.date(term.start)}</p><p className="t-cap muted">{t("profile.nearest")}</p></div>
+        <div><p className="t-title nowrap">{f.date(nextDates[0])}</p><p className="t-cap muted">{t("profile.nearest")}</p></div>
       </div>
 
       <section className="surface p16" style={{ display: "flex", flexDirection: "column", gap: 14 }}>
         <div className="row-between"><p className="t-label">{t("profile.by_year")}</p><Icon name="code" size={18} /></div>
         <div className="bars">
-          {BARS.map(([y, h]) => (
+          {[1, 2, 3, 4, 5, 6].map((y) => (
             <div key={y} className={`bar ${y === 6 ? "bar--now" : ""}`}>
               {y === 6 ? (
                 <>
-                  <span className="bar__val">85 / 280</span>
-                  <span className="bar__col bar__col--plan" style={{ height: 130 }}><i style={{ height: Math.round((130 * 85) / 280) }} /></span>
+                  <span className="bar__val">{y6.done} / {y6.plan}</span>
+                  <span className="bar__col bar__col--plan" style={{ height: Math.round((130 * y6.plan) / barMax) }}><i style={{ height: Math.round((130 * y6.done) / barMax) }} /></span>
                 </>
-              ) : h ? (
+              ) : y === 5 ? (
                 <>
-                  <span className="bar__val">{h}</span>
-                  <span className="bar__col bar__col--done" style={{ height: 65 }} />
+                  <span className="bar__val">{y5.done}</span>
+                  <span className="bar__col bar__col--done" style={{ height: Math.round((130 * y5.done) / barMax) }} />
                 </>
               ) : (
                 <>
@@ -81,19 +85,22 @@ export default function Profile() {
       </section>
 
       <section className="surface" style={{ padding: "14px 16px 6px" }}>
-        <div className="row-between" style={{ paddingBottom: 6 }}><p className="t-label">{t("detail.clinical")}</p><p className="t-cap muted">{t("profile.n_clinics", { n: 5 })}</p></div>
+        <div className="row-between" style={{ paddingBottom: 6 }}><p className="t-label">{t("detail.clinical")}</p><p className="t-cap muted">{t("profile.n_clinics", { n: Object.keys(PRACTICES).length })}</p></div>
         {clinics.map((k) => {
           const p = PRACTICES[k];
           const pc = Math.round((p.done / p.total) * 100);
-          const sub = k === "male" ? ` · ${t("profile.next_block", { range: f.range(term.start, term.end) })}` : k !== "vtaky" ? ` · ${t("profile.ongoing")}` : "";
+          const all = BLOCKS.filter((b) => b.prax === k).length;
+          const dn = BLOCKS.filter((b) => b.prax === k && b.done).length;
+          const sub = k === "male" ? ` · ${t("profile.next_block", { range: f.range(term.start, term.end) })}` : p.next ? ` · ${t("profile.next_block", { range: f.date(p.next) })}` : "";
+          const weeks = t("profile.blocks", { done: dn, all });
           return (
             <L key={k} className="clinic" href={k === "male" ? "/termin" : `/zaznamnik?prax=${k}`} data-track={`profil:klinika_${k}`}>
               <Ring pct={pc} />
               <div className="clinic__body">
                 <p className="clinic__name"><Icon name={p.icon} size={16} />{t(`practice.${k}`)}</p>
-                <p className="t-cap muted">{p.done} / {p.total} h{sub}</p>
+                <p className="t-cap muted">{p.done} / {p.total} h · {weeks}{sub}</p>
               </div>
-              {k === "vtaky" && <span className="tag tag--done">{t("done.ok")}</span>}
+              {p.done >= p.total && <span className="tag tag--done">{t("done.ok")}</span>}
               {k === "male" && <span className={`tag ${confirmed ? "tag--done" : ""}`}>{confirmed ? t("stat.confirmed") : t("terms.to_confirm")}</span>}
             </L>
           );
@@ -104,9 +111,9 @@ export default function Profile() {
         <div className="ext__head">
           <span className="ext__ico"><Icon name="kufrik" size={22} /></span>
           <div style={{ flex: 1, display: "flex", flexDirection: "column", gap: 8 }}>
-            <div className="row-between"><p className="t-label">{t("profile.external")}</p><p style={{ fontSize: 15, fontWeight: 500 }}>100 %</p></div>
+            <div className="row-between"><p className="t-label">{t("profile.external")}</p><p style={{ fontSize: 15, fontWeight: 500 }}>{Math.round((extDone / 280) * 100)} %</p></div>
             <div className="progress" style={{ height: 6, background: "var(--chip)" }}><i style={{ width: "100%", background: "#142459" }} /></div>
-            <p className="muted" style={{ fontSize: 12 }}>280 / 280 h · {t("profile.all_done")}</p>
+            <p className="muted" style={{ fontSize: 12 }}>{extDone} / 280 h · {t("profile.all_done")}</p>
           </div>
         </div>
         <div className="divider" style={{ background: "var(--chip)" }} />

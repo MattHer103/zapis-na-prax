@@ -5,7 +5,7 @@ import { useApp } from "@/components/AppProvider";
 import { useSheets } from "@/components/sheets";
 import { Icon } from "@/components/Icon";
 import { HBtn, HeaderBar, L } from "@/components/ui";
-import { CONFIRM_DEADLINE, PRACTICES } from "@/lib/data";
+import { BLOCKS, CLINICS_FINISHED, CONFIRM_DEADLINE, HOURS_PER_BLOCK, PRACTICES, type PracticeKey } from "@/lib/data";
 
 const YEARS = ["all", "3", "4", "5", "6"] as const;
 
@@ -15,7 +15,14 @@ export default function Terms() {
   const { state: tester, t, f, term } = useApp();
   const ui = useSheets();
   const confirmed = !!tester.confirmed_at;
-  const showList = year === "all" || year === "6";
+  const show6 = year === "all" || year === "6";
+  const show5 = year === "all" || year === "5";
+  const nClinics = Object.keys(PRACTICES).length;
+  const toConfirm = confirmed ? 0 : 1;
+  const ongoing = nClinics - CLINICS_FINISHED - toConfirm;
+  const y5 = (Object.keys(PRACTICES) as PracticeKey[])
+    .map((k) => ({ k, n: BLOCKS.filter((b) => b.prax === k && b.year === 5 && b.done).length }))
+    .filter((x) => x.n > 0);
 
   return (
     <main className="content">
@@ -43,15 +50,15 @@ export default function Terms() {
       <section className="surface p16" style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         <div className="row-between"><p className="t-label">{t("terms.status")}</p><Icon name="code" size={18} /></div>
         <div className="counts">
-          <div className="count" style={{ background: "var(--sage)" }}><p className="t-xl">1</p><p>{t("terms.finished")}</p></div>
-          <div className="count" style={{ background: "var(--lime)" }}><p className="t-xl">{confirmed ? 0 : 1}</p><p>{t("terms.to_confirm")}</p></div>
-          <div className="count" style={{ background: "#fff" }}><p className="t-xl">{confirmed ? 5 : 4}</p><p>{t("terms.ongoing")}</p></div>
+          <div className="count" style={{ background: "var(--sage)" }}><p className="t-xl">{CLINICS_FINISHED}</p><p>{t("terms.finished")}</p></div>
+          <div className="count" style={{ background: "var(--lime)" }}><p className="t-xl">{toConfirm}</p><p>{t("terms.to_confirm")}</p></div>
+          <div className="count" style={{ background: "#fff" }}><p className="t-xl">{ongoing}</p><p>{t("terms.ongoing")}</p></div>
         </div>
       </section>
 
-      {showList ? (
+      {show6 && (
         <>
-          <p className="section-label">{year === "all" ? t("terms.list_all") : t("terms.list", { y: 6 })}</p>
+          <p className="section-label">{t("terms.year6_title")}</p>
           <L className={`practice ${confirmed ? "" : "practice--hot"}`} href="/termin" data-track="terminy:male">
             <span className="practice__ico"><Icon name="pes" size={26} /></span>
             <p className="t-card practice__name">{t("practice.male")}</p>
@@ -76,7 +83,27 @@ export default function Terms() {
             );
           })}
         </>
-      ) : (
+      )}
+      {show5 && (
+        <>
+          <p className="section-label">{t("terms.year5_title")}</p>
+          {y5.map(({ k, n }) => {
+            const p = PRACTICES[k];
+            return (
+              <L key={k} className="practice" href={`/zaznamnik?prax=${k}`} data-track={`terminy:r5_${k}`}>
+                <span className="practice__ico"><Icon name={p.icon} size={26} /></span>
+                <p className="t-card practice__name">{t(`practice.${k}`)}</p>
+                <div className="practice__meta">
+                  <p>{t("terms.finished")}</p>
+                  <p className="nowrap">{n * HOURS_PER_BLOCK} h</p>
+                </div>
+                <Icon name="arrowR" size={20} />
+              </L>
+            );
+          })}
+        </>
+      )}
+      {!show5 && !show6 && (
         <>
           <p className="section-label">{t("terms.list", { y: year })}</p>
           <div className="empty">{t("terms.empty_year")}</div>

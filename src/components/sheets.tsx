@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CLINICAL_DONE, CLINICAL_TOTAL, LOGBOOK, PRACTICES, TERMS, type PracticeKey, type TermKey } from "@/lib/data";
+import { BLOCKS, CLINICAL_DONE, CLINICAL_TOTAL, LOGBOOK, PRACTICES, TERMS, yearHours, type PracticeKey, type TermKey } from "@/lib/data";
 import { DESTS, isDest, routeMeters, walkMin } from "@/lib/nav";
 import { downloadBlob, makePdf, type PdfLine } from "@/lib/pdf";
 import { download } from "@/lib/state";
@@ -149,7 +149,13 @@ export function useSheets() {
     for (const k of Object.keys(PRACTICES) as PracticeKey[]) {
       const p = PRACTICES[k];
       lines.push({ text: `${t(`practice.${k}`)} – ${t("pavilion", { n: p.pavilion })}`, bold: true, gap: 0 });
-      lines.push({ text: `${p.done} / ${p.total} h (${Math.round((p.done / p.total) * 100)} %)${p.next ? " · " + t("places.from", { date: f.date(p.next) }) : ""}`, color: "muted", gap: 8 });
+      lines.push({ text: `${p.done} / ${p.total} h (${Math.round((p.done / p.total) * 100)} %) · ${p.doctor}`, color: "muted", gap: 2 });
+      const bl = BLOCKS.filter((b) => b.prax === k);
+      const dn = bl.filter((b) => b.done).map((b) => `${f.date(b.start, true)} (${b.year}. r.)`);
+      const pl = bl.filter((b) => !b.done).map((b) => f.date(b.term ? term.start : b.start, true));
+      if (dn.length) lines.push({ text: `${t("pdf.blocks")} ${dn.join(", ")}`, size: 9, color: "muted", gap: 1 });
+      if (pl.length) lines.push({ text: `${t("pdf.planned")} ${pl.join(", ")}`, size: 9, color: "muted", gap: 1 });
+      lines.push({ text: "", gap: 6 });
     }
     lines.push({ text: `${t("practice.male")}: ${f.range(term.start, term.end)} · ${t("group", { g: term.group })}`, bold: true, gap: 20, color: "accent" });
     pdf("prehlad-praxe.pdf", [...lines, ...pdfFoot()], "pdf_profil");
@@ -160,8 +166,8 @@ export function useSheets() {
     const weeks = LOGBOOK[prax] ?? [];
     if (!weeks.length) lines.push({ text: t("pdf.no_records"), color: "muted" });
     for (const w of weeks) {
-      lines.push({ text: t("pdf.week", { date: f.date(w.start, true), doctor: w.doctor, signed: f.date(w.signed) }), bold: true, size: 12, gap: 4 });
-      w.days.forEach((d, i) => lines.push({ text: `${t("pdf.day", { n: i + 1 })}: ${t(d)}`, gap: 2 }));
+      lines.push({ text: t("pdf.week", { date: f.date(w.start, true), doctor: w.doctor, signed: f.date(w.signed) }) + ` · ${w.year}. r.`, bold: true, size: 12, gap: 4 });
+      w.days.forEach((d, i) => lines.push({ text: `${t("pdf.day", { n: i + 1 })}: ${t(d)} · 7:30 – 13:30 · 6 h`, gap: 2 }));
       lines.push({ text: "", gap: 10 });
     }
     pdf(`zaznamnik-${prax}.pdf`, [...lines, ...pdfFoot()], "pdf_zaznamnik");
@@ -395,4 +401,11 @@ export function notifSummary(p: Prefs, t: (k: string, v?: Record<string, string 
   return n ? t("notifset.on", { n }) : t("notifset.off");
 }
 
-export const PERIOD_HOURS: Record<string, [number, number]> = { whole: [CLINICAL_DONE, CLINICAL_TOTAL], y6: [75, 180], y5: [150, 240] };
+/** Hodiny pre zvolené obdobie – počítané z blokov praxe. */
+export function periodHours(period: string): [number, number] {
+  if (period === "y6" || period === "y5") {
+    const h = yearHours(period === "y6" ? 6 : 5);
+    return [h.done, h.plan];
+  }
+  return [CLINICAL_DONE, CLINICAL_TOTAL];
+}

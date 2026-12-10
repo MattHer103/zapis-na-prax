@@ -304,6 +304,7 @@ img { display: block; max-width: 100%; }
 .day--work { background: var(--white); }
 .day--past { background: var(--chip); }
 .day--swap { background: var(--sage-2); }
+.day--block { background: var(--sage); }
 .day--mine { background: var(--lime); font-size: 14px; }
 .day--start { box-shadow: inset 0 0 0 1.5px var(--text); }
 .day--hol { box-shadow: inset 0 0 0 1px #7d859e; color: var(--text-2); }
